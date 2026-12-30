@@ -124,7 +124,9 @@ const eur = (c) => c / 100;
 const fmt = (n, cur) => (CURRENCIES[cur] || "") + (Number(n) || 0).toFixed(2);
 const toBase = (a, cur, base) => (a * (RATES[cur] || 1)) / (RATES[base] || 1);
 const nn = (v) => { const n = Number(v); return isNaN(n) ? "" : n < 0 ? "0" : v; };
-const todayISO = () => new Date().toISOString().slice(0, 10);
+// Fecha local en formato YYYY-MM-DD (toISOString usa UTC y desplaza el día).
+const localISO = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const todayISO = () => localISO(new Date());
 const notFuture = (d) => (d && d > todayISO() ? todayISO() : d);
 const genCode = () => { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s = ""; for (let i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
 function splitEqualCents(tC, n) { if (n <= 0) return []; const b = Math.floor(tC / n), r = tC - b * n; return Array.from({ length: n }, (_, i) => b + (i < r ? 1 : 0)); }
@@ -152,7 +154,7 @@ function computeShares(t, ids) {
 function ticketDebts(t) { if (!t.shared) return []; return computeShares(t, t.participants).filter((s) => s.personId !== t.paidBy && s.cents > 0).map((s) => ({ from: s.personId, to: t.paidBy, cents: s.cents })); }
 function pairwiseNet(meId, other, tickets, settlements) { let n = 0; tickets.forEach((t) => ticketDebts(t).forEach((d) => { if (d.from === other && d.to === meId) n += d.cents; if (d.from === meId && d.to === other) n -= d.cents; })); (settlements || []).forEach((s) => { if (s.from === other && s.to === meId) n -= s.cents; if (s.from === meId && s.to === other) n += s.cents; }); return n; }
 function myShareCents(t, meId) { if (!t.shared) return t.ownerId === meId ? cts(t.total) : 0; const s = computeShares(t, t.participants).find((x) => x.personId === meId); return s ? s.cents : 0; }
-function computeStreak(tickets, meId) { const days = new Set(tickets.filter((t) => t.ownerId === meId).map((t) => t.date)); let n = 0; const d = new Date(); for (;;) { const iso = d.toISOString().slice(0, 10); if (days.has(iso)) { n++; d.setDate(d.getDate() - 1); } else if (n === 0 && iso === todayISO()) d.setDate(d.getDate() - 1); else break; } return n; }
+function computeStreak(tickets, meId) { const days = new Set(tickets.filter((t) => t.ownerId === meId).map((t) => t.date)); let n = 0; const d = new Date(); for (;;) { const iso = localISO(d); if (days.has(iso)) { n++; d.setDate(d.getDate() - 1); } else if (n === 0 && iso === todayISO()) d.setDate(d.getDate() - 1); else break; } return n; }
 function monthGrid(date) { const y = date.getFullYear(), m = date.getMonth(); const st = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate(); const c = []; for (let i = 0; i < st; i++) c.push(null); for (let d = 1; d <= days; d++) c.push(new Date(y, m, d)); return c; }
 const monthName = (d, lang) => { const M = { en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], es: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"] }; const a = M[lang] || M.en; const s = a[d.getMonth()]; return s.charAt(0).toUpperCase() + s.slice(1) + " " + d.getFullYear(); };
 const PCOL = ["#34C759", "#0A84FF", "#BF5AF2", "#FF9F0A", "#FF375F", "#64D2FF", "#5E5CE6", "#FFD426"];
@@ -957,7 +959,7 @@ function TabBtn({ t, active, icon, l, onPress }) { return <TouchableOpacity onPr
 function Dashboard(ctx) {
   const { t, L, lang, members, tickets, settlements, budgets, baseCur, meId, setTab, onOpenTicket } = ctx;
   const [catOpen, setCatOpen] = useState(null); // categoría cuyos tickets se muestran
-  const now = new Date(); const ym = now.toISOString().slice(0, 7);
+  const now = new Date(); const ym = localISO(now).slice(0, 7);
   const isIou = (k) => k.custom && k.custom.kind === "iou";
   const monthTickets = tickets.filter((k) => (k.date || "").startsWith(ym));
   const monthReceipts = monthTickets.filter((k) => !isIou(k)); // gastos reales (sin pagos sueltos)
@@ -1084,7 +1086,7 @@ function AddFlow(ctx) {
         const up = await supabase.storage.from("tickets").upload(path, bytes, { contentType: "image/jpeg", upsert: false });
         if (!up.error) { const { data } = supabase.storage.from("tickets").getPublicUrl(path); if (data && data.publicUrl) photoUrls.push(data.publicUrl); }
       }
-      const row = { space_id: space.id, owner: session.user.id, owner_member: (editTicket && editTicket.ownerId) || meId, merchant: d.merchant, date: notFuture(d.date), category: d.category, currency: d.currency, total: Number(d.total) || 0, tax: d.tax, note: d.note, shared: !!share.shared, split_method: share.splitMethod || "equal", paid_by: share.paidBy || meId, participants: share.participants || [meId], items: (share.items || d.items), custom: { restTo: share.restTo || [], photos: photoUrls } };
+      const row = { space_id: space.id, owner: session.user.id, owner_member: (editTicket && editTicket.ownerId) || meId, merchant: d.merchant, date: notFuture(d.date), category: d.category, currency: d.currency, total: Number(d.total) || 0, tax: d.tax, note: d.note, shared: !!share.shared, split_method: share.splitMethod || "equal", paid_by: share.paidBy || meId, participants: share.participants || [meId], items: (share.items || d.items), custom: { ...(editTicket && editTicket.custom), restTo: share.restTo || [], photos: photoUrls } };
       let error;
       if (editTicket) { ({ error } = await supabase.from("tickets").update(row).eq("id", editTicket.id)); }
       else { ({ error } = await supabase.from("tickets").insert(row)); }
@@ -1162,7 +1164,7 @@ function AddFlow(ctx) {
             </ScrollView>
           )}
 
-          {step === "share" && d && <ShareStep t={t} L={L} d={d} members={members} meId={meId} suggestion={suggestion} saving={saving} onBack={() => setStep("review")} onSave={save} />}
+          {step === "share" && d && <ShareStep saved={editTicket} t={t} L={L} d={d} members={members} meId={meId} suggestion={suggestion} saving={saving} onBack={() => setStep("review")} onSave={save} />}
         </View>
       </View>
       </KeyboardAvoidingView>
@@ -1180,12 +1182,17 @@ function AddFlow(ctx) {
   );
 }
 
-function ShareStep({ t, L, d, members, meId, suggestion, saving, onBack, onSave }) {
+function ShareStep({ t, L, d, members, meId, suggestion, saved, saving, onBack, onSave }) {
   const others = members.filter((m) => m.id !== meId);
   const meName = (members.find((m) => m.id === meId) || {}).name || "";
   // --- estado inicial derivado de la sugerencia de la IA ---
   const init = useMemo(() => {
     const base = { shared: false, method: "equal", sel: [meId], itemPeople: {}, restTo: [meId] };
+    // Editando sin una nueva instrucción: se parte del reparto guardado.
+    if (!suggestion && saved && saved.shared) {
+      const itemPeople = {}; d.items.forEach((i) => { itemPeople[i.id] = i.sharedBy || []; });
+      return { shared: true, method: saved.splitMethod || "equal", sel: saved.participants, itemPeople, restTo: saved.restTo };
+    }
     if (!suggestion || !suggestion.shared) return base;
     base.shared = true;
     if (suggestion.mode === "items" && Array.isArray(suggestion.items)) {
@@ -1204,7 +1211,7 @@ function ShareStep({ t, L, d, members, meId, suggestion, saving, onBack, onSave 
   const [shared, setShared] = useState(init.shared);
   const [sel, setSel] = useState(init.sel);
   const [method, setMethod] = useState(init.method);
-  const [paidBy, setPaidBy] = useState(meId);
+  const [paidBy, setPaidBy] = useState((saved && saved.paidBy) || meId);
   const [itemPeople, setItemPeople] = useState(init.itemPeople); // {itemId: [ids]}
   const [restTo, setRestTo] = useState(init.restTo);
   const nameOf = (id) => (id === meId ? L("me") : (members.find((m) => m.id === id) || {}).name || "?");
@@ -1379,7 +1386,7 @@ function TicketRow({ t, lang, k, onPress, L }) {
 function History(ctx) {
   const { t, L, lang, tickets, members, meId, baseCur, reload } = ctx;
   const [cursor, setCursor] = useState(new Date()); const [q, setQ] = useState(""); const [sel, setSel] = useState(null);
-  const ym = cursor.toISOString().slice(0, 7);
+  const ym = localISO(cursor).slice(0, 7);
   const monthTickets = tickets.filter((k) => (k.date || "").startsWith(ym));
   const byDay = {}; monthTickets.forEach((k) => { byDay[k.date] = (byDay[k.date] || 0) + toBase(eur(myShareCents(k, meId)), k.currency, baseCur); });
   const query = q.trim().toLowerCase();
@@ -1395,7 +1402,7 @@ function History(ctx) {
         <View>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}><TouchableOpacity onPress={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))} style={{ padding: 6 }}><Text style={{ fontSize: 18, color: t.ink }}>‹</Text></TouchableOpacity><Text style={{ fontWeight: "700", color: t.ink }}>{monthName(cursor, lang)}</Text><TouchableOpacity onPress={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))} style={{ padding: 6 }}><Text style={{ fontSize: 18, color: t.ink }}>›</Text></TouchableOpacity></View>
           <View style={{ flexDirection: "row", marginBottom: 6 }}>{weekdays.map((d, i) => <Text key={i} style={{ flex: 1, textAlign: "center", fontSize: 10.5, color: t.inkSoft, fontWeight: "700" }}>{d}</Text>)}</View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap" }}>{grid.map((cell, i) => { if (!cell) return <View key={i} style={{ width: "14.28%", aspectRatio: 1, padding: 2 }} />; const iso = cell.toISOString().slice(0, 10); const amt = byDay[iso]; const today = iso === todayISO(); return (<View key={i} style={{ width: "14.28%", aspectRatio: 1, padding: 2 }}><View style={{ flex: 1, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: amt ? t.greenSoft : t.panel, borderWidth: today ? 1.5 : 1, borderColor: today ? t.greenFill : t.line }}><Text style={{ fontSize: 11, fontWeight: "600", color: amt ? t.green : t.inkSoft }}>{cell.getDate()}</Text>{amt ? <Text style={[{ fontSize: 8.5, color: t.green, fontWeight: "700" }, NUM]}>{Math.round(amt)}</Text> : null}</View></View>); })}</View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap" }}>{grid.map((cell, i) => { if (!cell) return <View key={i} style={{ width: "14.28%", aspectRatio: 1, padding: 2 }} />; const iso = localISO(cell); const amt = byDay[iso]; const today = iso === todayISO(); return (<View key={i} style={{ width: "14.28%", aspectRatio: 1, padding: 2 }}><View style={{ flex: 1, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: amt ? t.greenSoft : t.panel, borderWidth: today ? 1.5 : 1, borderColor: today ? t.greenFill : t.line }}><Text style={{ fontSize: 11, fontWeight: "600", color: amt ? t.green : t.inkSoft }}>{cell.getDate()}</Text>{amt ? <Text style={[{ fontSize: 8.5, color: t.green, fontWeight: "700" }, NUM]}>{Math.round(amt)}</Text> : null}</View></View>); })}</View>
         </View>
       )}
       <Text style={{ fontSize: 12, fontWeight: "800", color: t.inkSoft, marginTop: 18, marginBottom: 8 }}>{query ? L("results") + " (" + filtered.length + ")" : L("monthTickets")}</Text>
@@ -1515,7 +1522,7 @@ function SettingsScreen(ctx) {
   const [showTerms, setShowTerms] = useState(false);
   const totalBud = Object.entries(local).reduce((a, [k, b]) => a + (k === "SAVINGS" ? 0 : Number(b) || 0), 0);
   // Gasto REAL por categoría este mes (los tickets rellenan solos esta columna)
-  const ymNow = new Date().toISOString().slice(0, 7);
+  const ymNow = todayISO().slice(0, 7);
   const spentByCat = {};
   tickets.filter((k) => (k.date || "").startsWith(ymNow) && !(k.custom && k.custom.kind === "iou")).forEach((k) => {
     const v = eur(myShareCents(k, meId)); if (v > 0) spentByCat[k.category] = (spentByCat[k.category] || 0) + v;
