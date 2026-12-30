@@ -1,24 +1,67 @@
 {
   "expo": {
-    "name": "ticket-ai",
-    "slug": "ticket-ai",
+    "name": "Slicify",
+    "slug": "splitify",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "ios": {
-      "supportsTablet": true
-    },
+    "userInterfaceStyle": "automatic",
+    "scheme": "slicify",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "android": {
+      "package": "com.jotag.slicify",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+        "foregroundImage": "./assets/adaptive-icon-foreground.png",
+        "backgroundColor": "#10B981"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.jotag.slicify"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Slicify accede a tus fotos para leer tickets.",
+          "cameraPermission": "Slicify usa la cámara para fotografiar tus tickets."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Slicify usa el micrófono para dictar cómo se reparte el ticket."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#16C793"
+        }
+      ]
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/e08ca6c3-7ef7-4372-a82c-c61b6a8828aa"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2c85c07c-8934-4831-85b8-6a46e1c1730e"
+      }
     }
   }
 }
